@@ -5,3 +5,4 @@ data/
 repo/
 results/*.tmp
 venv/
+paper/
