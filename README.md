@@ -64,7 +64,8 @@
 results/   final_eval_100.csv: 최종 평가 시드 100개별 결과
 weights/   rgb_policy_final.pt (최종), rgb_policy_bc / dagger1 / dagger2.pt (중간 단계)
 videos/    최종 정책 롤아웃 12개 (학습에 쓰지 않은 시드, 모두 성공)
-docs/      weights_final.html: 레이어 통계, conv1 필터, 히트맵, 전체 가중치 값
+docs/      weights_mosaic.html: 가중치 모자이크 (픽셀 = 값, 마우스로 값 확인)
+           weights_final.html: 레이어 통계, conv1 필터, 히트맵, 전체 가중치 값
 paper/     When-a-Robot-Needs-to-Sense.pdf
 logs/      training_log.txt
 requirements.txt   실행에 쓴 패키지 버전
@@ -76,7 +77,8 @@ code/
   train.py          학습 (랜덤 시프트, 밝기 증강)
   pipeline.sh       시연 수집 → BC → DAgger 3라운드 → 최종 평가
   make_video.py     롤아웃 GIF 생성
-  weights_report.py 가중치 페이지 생성
+  weights_report.py 가중치 통계 페이지(weights_final.html) 생성
+  weights_mosaic.py 가중치 모자이크 페이지(weights_mosaic.html) 생성
   run_expert.py, ablate.py  전문가 검증, 기다리지 않을 때의 실패율 측정
 ```
 
@@ -105,7 +107,24 @@ frames = np.zeros((3, len(HIST), 56, 96, 3), np.uint8)  # 카메라 3대 × 시�
 print(pol.act(frames))  # 4스텝 행동: (4, 6) = 5관절 목표(rad) + 그리퍼 간격(mm)
 ```
 
-코드 없이 값만 보고 싶으면 [`docs/weights_final.html`](docs/weights_final.html)을 내려받아 브라우저로 여세요.
+### 코드 없이 눈으로 보기
+
+| 페이지 | 보이는 것 |
+|---|---|
+| [`docs/weights_mosaic.html`](docs/weights_mosaic.html) | **가중치 모자이크.** 값 1,430,660개를 픽셀 하나씩 그린 그림입니다(빨강 +, 파랑 −). 마우스를 올리면 값과 뜻(예: “뉴런 88 ← 왼쪽 카메라 평균 특징 #33”)이 나오고, 클릭하면 고정됩니다. 층마다 역할 설명이 붙어 있습니다. |
+| [`docs/weights_final.html`](docs/weights_final.html) | 층별 통계표, 분포 그래프, conv1 필터를 RGB로 본 그림, 전체 값 텍스트 |
+
+GitHub에서 HTML 파일을 누르면 페이지가 아니라 코드가 보입니다. 파일 화면 오른쪽 위의 **다운로드 버튼(↓ Download raw file)**으로 받은 뒤, 받은 파일을 더블클릭해 크롬이나 엣지로 여세요. 저장소를 clone했다면 `docs` 폴더의 파일을 바로 열면 됩니다. 두 페이지 모두 인터넷 연결 없이 열립니다.
+
+![가중치 모자이크 미리보기](docs/weights_mosaic_preview.png)
+
+위: 카메라별 첫 합성곱 필터 32개(한 줄 = 필터 하나, 칸 = 입력 9채널). 아래: 카메라 특징 768개를 합치는 `head.0`(512 × 768).
+아래 그림에서 세로로 연한 띠 3개가 보입니다. 각 카메라의 ‘평균 특징’ 64개 자리입니다. 이 자리의 가중치 크기(평균 |w|)는 0.019–0.020으로, ‘물체 위치(keypoint)’ 자리의 0.026–0.029보다 약 30% 작습니다. 정책이 화면 전체 분위기보다 **물체가 어디 있는지**에 더 기대어 판단한다는 뜻입니다.
+
+다른 가중치 파일로 다시 만들려면 `code` 폴더에서 다음을 실행합니다.
+```sh
+python weights_mosaic.py ../weights/rgb_policy_dagger1.pt ../docs/mosaic_dagger1.html
+```
 
 ## 재현
 
