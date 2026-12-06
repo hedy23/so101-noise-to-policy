@@ -61,35 +61,86 @@
 ## 저장소 구성
 
 ```
+results/   final_eval_100.csv: 최종 평가 시드 100개별 결과
 weights/   rgb_policy_final.pt (최종), rgb_policy_bc / dagger1 / dagger2.pt (중간 단계)
 videos/    최종 정책 롤아웃 12개 (학습에 쓰지 않은 시드, 모두 성공)
 docs/      weights_final.html: 레이어 통계, conv1 필터, 히트맵, 전체 가중치 값
 paper/     When-a-Robot-Needs-to-Sense.pdf
 logs/      training_log.txt
+requirements.txt   실행에 쓴 패키지 버전
 code/
   gate_env.py       장면, 동적 셔틀, 충돌·성공 판정
   expert.py         특권 정보를 쓰는 전문가와 Levenberg–Marquardt IK
   policy.py         RGB 전용 신경망
   collect.py        시연·DAgger 수집과 평가 (병렬)
   train.py          학습 (랜덤 시프트, 밝기 증강)
-  pipeline.sh       BC → DAgger 3라운드 → 최종 평가
+  pipeline.sh       시연 수집 → BC → DAgger 3라운드 → 최종 평가
   make_video.py     롤아웃 GIF 생성
   weights_report.py 가중치 페이지 생성
   run_expert.py, ablate.py  전문가 검증, 기다리지 않을 때의 실패율 측정
 ```
 
-## 재현
+## 가중치 파일(.pt) 열기
 
-```sh
-git clone https://github.com/jhyeong687/so101-sensing-cost
-pip install mujoco==3.17.0 numpy Pillow torch
-export SO101_REPO_ENV=/path/to/so101-sensing-cost/environment   # 로봇 XML과 메시 위치
-cd code
-python collect.py --mode eval --policy ../weights/rgb_policy_final.pt --start 950000 --n 100
-python make_video.py ../weights/rgb_policy_final.pt ../videos 950003
+`.pt`는 PyTorch가 저장한 파일입니다. 더블클릭으로는 열리지 않고, Python에서 불러옵니다. 안에는 레이어 이름별 가중치 텐서(`state_dict`)가 들어 있습니다. 로봇 환경 없이 `torch`만 있으면 열 수 있습니다.
+
+```python
+import torch
+sd = torch.load("weights/rgb_policy_final.pt", map_location="cpu")
+for name, t in sd.items():
+    print(name, tuple(t.shape))          # 레이어 이름과 크기
+print(sum(t.numel() for t in sd.values()))  # 1,430,660 = 학습 파라미터 1,430,648 + 행동 정규화 값 12
 ```
 
-처음부터 다시 학습하려면 `collect.py --mode expert ... --out data/bc`로 시연을 모은 뒤 `pipeline.sh`를 실행합니다. 이 저장소의 결과는 i7-1260P 노트북 CPU에서 약 5시간 걸렸습니다.
+정책으로 쓰려면 `code/policy.py`의 신경망에 넣습니다.
+
+```python
+import sys; sys.path.insert(0, "code")
+import numpy as np, torch
+from policy import RGBPolicy, HIST
+pol = RGBPolicy()
+pol.load_state_dict(torch.load("weights/rgb_policy_final.pt", map_location="cpu"))
+pol.eval()
+frames = np.zeros((3, len(HIST), 56, 96, 3), np.uint8)  # 카메라 3대 × 시점 3개 × 56×96 RGB
+print(pol.act(frames))  # 4스텝 행동: (4, 6) = 5관절 목표(rad) + 그리퍼 간격(mm)
+```
+
+코드 없이 값만 보고 싶으면 [`docs/weights_final.html`](docs/weights_final.html)을 내려받아 브라우저로 여세요.
+
+## 재현
+
+**1. 설치.** 원 논문 저장소를 이 저장소의 `repo/` 아래에 받습니다. 로봇 XML과 메시가 거기 있고, 코드가 그 위치를 자동으로 찾습니다. 결과가 바뀌지 않도록 학습 당시 커밋으로 고정합니다.
+
+Windows (PowerShell):
+```powershell
+git clone https://github.com/jhyeong687/so101-sensing-cost repo/so101-sensing-cost
+git -C repo/so101-sensing-cost checkout f8675261c563990c39ecefe9665898ef12d0e5ed
+py -3.12 -m venv venv
+venv\Scripts\pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+macOS / Linux:
+```sh
+git clone https://github.com/jhyeong687/so101-sensing-cost repo/so101-sensing-cost
+git -C repo/so101-sensing-cost checkout f8675261c563990c39ecefe9665898ef12d0e5ed
+python3.12 -m venv venv
+venv/bin/pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+원 저장소를 다른 곳에 두었다면 환경 변수 `SO101_REPO_ENV`에 그 저장소의 `environment` 폴더 경로를 넣습니다.
+
+**2. 최종 가중치 평가와 영상.** `code` 폴더에서 실행합니다. 8코어 노트북 CPU에서 평가에 약 2분 걸립니다.
+```sh
+cd code
+python collect.py --mode eval --policy ../weights/rgb_policy_final.pt --start 950000 --n 100 --workers 8 --csv ../results/final_eval_100.csv
+python make_video.py ../weights/rgb_policy_final.pt ../videos 950003
+```
+시드별 결과(성공 여부, 에피소드 길이, 트레이 위 대기 시간)는 [`results/final_eval_100.csv`](results/final_eval_100.csv)에 있습니다. 위 명령을 다시 실행해도 같은 값이 나옵니다.
+
+**3. 처음부터 다시 학습.** 시연 수집 → BC → DAgger 3라운드 → 최종 평가를 한 번에 돌립니다. 이 저장소와 같은 시드·설정을 쓰고, 노트북 CPU(i7-1260P)에서 약 5시간, 디스크 약 3 GB가 필요합니다. Windows에서는 Git Bash로 실행합니다.
+```sh
+bash code/pipeline.sh
+```
 
 ## 한계
 

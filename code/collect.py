@@ -43,6 +43,7 @@ def worker(args):
         frames, labels, tcp_log = [obs], [], []
         ep_noise = noise * rng.uniform(0, 1) if mode == "expert" else 0.0
         drift = np.zeros(6)
+        hover = 0                          # steps spent holding the can above the tray (same rule as make_video.py)
         for k in range(MAX_STEPS):
             a_exp = ex.act()               # expert label for the current state
             labels.append(a_exp)
@@ -53,6 +54,9 @@ def worker(args):
                 a = pol.act(history(frames, len(frames) - 1, HIST))[0]
             obs = env.step(a)
             frames.append(obs)
+            tcp = env.tcp()
+            if np.linalg.norm(tcp[:2] - env.p["tray_xy"]) < 0.015 and tcp[2] > 0.095 and env.can_pose()[0][2] > 0.06:
+                hover += 1
             if env.collided:
                 break
             if mode == "expert" and ex.PHASES[ex.phase] == "done":
@@ -60,7 +64,7 @@ def worker(args):
             if mode != "expert" and k > 20 and env.grade()[0] and env.tcp()[2] > 0.09:
                 break
         ok, why = env.grade()
-        results.append((seed, ok, why, k + 1))
+        results.append((seed, ok, why, k + 1, hover))
         if outdir is not None and mode != "eval":
             T = len(labels)
             np.savez(Path(outdir) / f"{mode}_{seed}.npz",
@@ -88,9 +92,16 @@ if __name__ == "__main__":
     ap.add_argument("--noise", type=float, default=0.0)
     ap.add_argument("--out")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--csv", help="write one row per seed (seed, success, outcome, duration, hover-wait) to this file")
     a = ap.parse_args()
     t = time.time()
     res = run(list(range(a.start, a.start + a.n)), a.mode, a.policy, a.beta, a.noise, a.out, a.workers)
     c = Counter(r[2] for r in res)
     print(f"{a.mode}: success {sum(r[1] for r in res)}/{len(res)}  {dict(c)}  "
           f"mean steps {np.mean([r[3] for r in res]):.1f}  {time.time()-t:.0f}s", flush=True)
+    if a.csv:
+        Path(a.csv).parent.mkdir(parents=True, exist_ok=True)
+        with open(a.csv, "w", encoding="utf-8") as f:
+            f.write("seed,success,outcome,duration_s,hover_wait_s\n")
+            for seed, ok, why, steps, hover in sorted(res):
+                f.write(f"{seed},{int(ok)},{why},{steps / 10:.1f},{hover / 10:.1f}\n")

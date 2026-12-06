@@ -1,0 +1,6 @@
+# Versions used to produce the weights and results in this repo (Python 3.12.1, Windows, CPU only).
+# torch CPU wheel:  pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+mujoco==3.17.0
+torch==2.15.0
+numpy==2.5.5
+Pillow==13.0.0
