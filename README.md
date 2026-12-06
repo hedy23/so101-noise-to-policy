@@ -1,0 +1,97 @@
+# so101-rgb-gate-place
+
+**SO-ARM101 + R4 평행 그리퍼로, RGB 카메라 3대만 보고 움직이는 장애물을 피해 물건을 내려놓는 학습 정책**
+
+학습에 쓰지 않은 시드 100개에서 **100/100 성공, 충돌 0건**입니다(MuJoCo 시뮬레이션). 가중치는 손으로 짠 값이 아닙니다. 전문가 시연을 모방학습(BC)하고 DAgger로 보정해서 직접 학습했습니다.
+
+| 셔틀을 기다렸다가 내려놓기 | 다른 장면에서 다시 기다리기 | 트레이가 비어 있으면 바로 내려놓기 |
+|---|---|---|
+| ![](videos/rollout_seed950003_success_wait5.9s.gif) | ![](videos/rollout_seed950009_success_wait5.7s.gif) | ![](videos/rollout_seed950007_success_wait0.8s.gif) |
+
+각 영상의 위쪽은 관찰용 전체 시점입니다. 아래 줄은 정책이 실제로 받는 96×56 RGB 입력 3개(left, right, wrist)입니다.
+
+## 바탕 논문
+
+이 작업은 아래 연구의 SO-ARM101 / MuJoCo 환경과 R4 그리퍼, 카메라 배치를 그대로 씁니다.
+
+> **When a Robot Needs to Sense: Input Cost, Timing, and Encoding**
+> Jinhyeong Lee, Dowon Kim, Sia Park, Seunghyeon Park, Donggeun Choi (공동 제1저자)
+> [논문 PDF](paper/When-a-Robot-Needs-to-Sense.pdf) · [프로젝트 페이지](https://jhyeong687.github.io/so101-sensing-cost/) · [코드](https://github.com/jhyeong687/so101-sensing-cost)
+
+**두 작업의 관계**
+- **논문**: LLM 에이전트(Astra)가 RGB·깊이·촉각·열화상·소리 중 무엇을 언제 요청해야 하는지, 각 관측의 토큰·지연·비용을 따졌습니다. 그 결과 RGB 입력 하나가 호출당 약 420 토큰을 쓰고, 선택 관측의 대부분을 차지했습니다.
+- **이 저장소**: 같은 로봇과 장면에서 반대 극단을 시험합니다. 매 0.1 s마다 외부 API를 부르지 않고, 로컬 CNN 정책이 RGB 3대만으로 동적 장애물 타이밍까지 판단합니다. 그래서 호출당 API 비용이 없고, 노트북 CPU에서 판단 하나에 수 ms가 걸립니다.
+
+## 과제
+
+1. 작업대 +y 쪽에 놓인 노란 캔(30×26×44 mm)을 집습니다. 위치와 회전은 무작위입니다.
+2. y=0에 있는 흰 벽(높이 35–60 mm, 무작위) 위로 들어 넘깁니다.
+3. 반대편 파란 트레이(위치 무작위)에 똑바로 세워 놓습니다.
+4. **동적 장애물**: 빨간 셔틀이 트레이 위에 1.5–2.6 s 머물렀다가, 옆으로 빠져 2.0–2.6 s 대기하고, 다시 돌아옵니다. 방향, 속도, 위상은 무작위입니다. 셔틀이 빠질 때까지 위에서 기다렸다가 내려놓고, 셔틀이 돌아오기 전에 빠져야 합니다.
+5. **성공 조건**: 셔틀이나 벽과 로봇·캔이 한 번도 닿지 않아야 합니다. 그 상태에서 캔이 트레이 안에 기울기 12° 이내로 서 있고, 그리퍼가 놓은 상태여야 합니다. 제한 시간은 26 s입니다.
+
+전문가가 기다리지 않고 바로 내려놓으면 40개 장면 중 18개(45%)에서 셔틀과 충돌합니다. 그래서 타이밍을 맞춰 피하지 않으면 풀 수 없는 과제입니다.
+
+## 정책
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `rgb_scene_left`, `rgb_scene_right`, `wrist_rgb` 각 96×56 RGB와, 각 카메라의 현재·0.2 s 전·0.6 s 전 프레임 |
+| 쓰지 않는 것 | 관절 각도, 캔·셔틀 좌표, 깊이·촉각·열화상 등 RGB 외 모든 정보 |
+| 출력 | 앞으로 4스텝 동안의 목표값(5관절 rad + 그리퍼 간격 mm). 10 Hz로 첫 스텝만 실행 |
+| 구조 | 카메라별 CNN(5층, GroupNorm) → spatial softmax + 평균 풀링 → MLP 512-512 |
+| 파라미터 | 1,430,648개. 전체 값은 [`docs/weights_final.html`](docs/weights_final.html)에서 볼 수 있습니다(내려받아 브라우저로 열기) |
+
+## 학습과 결과 (학습에 쓰지 않은 시드로 평가)
+
+| 단계 | 데이터 | 성공률 |
+|---|---|---|
+| BC (모방학습만) | 전문가 시연 480개, 29,530 샘플 | 0/48 |
+| DAgger 1 | +정책 롤아웃 120개 (정책이 70% 주행) | 41/48 |
+| DAgger 2 | +120개 (85%) | 47/48 |
+| DAgger 3 | +120개 (100% 정책 주행), 50,777 샘플 | 48/48 |
+| **최종** | 시드 950000–950099 | **100/100, 충돌 0** |
+
+- **BC가 0%였던 이유**: BC 정책도 셔틀을 기다리는 타이밍은 이미 맞혔습니다. 하지만 "쥔 채로 내려온 상태"와 "놓아야 할 상태"가 카메라 화면에서 거의 같아 보여서, 그리퍼를 열지 못했습니다. 먼 위치의 캔에서는 반대로 쥐지 못했습니다.
+- **DAgger로 고친 방식**: 정책이 실제로 빠진 상태들에 전문가가 정답 행동(열기, 다시 쥐기)을 붙여 학습시키면서 해결됐습니다.
+- 전체 수집·학습 로그는 [`logs/training_log.txt`](logs/training_log.txt)에 있습니다.
+
+## 저장소 구성
+
+```
+weights/   rgb_policy_final.pt (최종), rgb_policy_bc / dagger1 / dagger2.pt (중간 단계)
+videos/    최종 정책 롤아웃 12개 (학습에 쓰지 않은 시드, 모두 성공)
+docs/      weights_final.html: 레이어 통계, conv1 필터, 히트맵, 전체 가중치 값
+paper/     When-a-Robot-Needs-to-Sense.pdf
+logs/      training_log.txt
+code/
+  gate_env.py       장면, 동적 셔틀, 충돌·성공 판정
+  expert.py         특권 정보를 쓰는 전문가와 Levenberg–Marquardt IK
+  policy.py         RGB 전용 신경망
+  collect.py        시연·DAgger 수집과 평가 (병렬)
+  train.py          학습 (랜덤 시프트, 밝기 증강)
+  pipeline.sh       BC → DAgger 3라운드 → 최종 평가
+  make_video.py     롤아웃 GIF 생성
+  weights_report.py 가중치 페이지 생성
+  run_expert.py, ablate.py  전문가 검증, 기다리지 않을 때의 실패율 측정
+```
+
+## 재현
+
+```sh
+git clone https://github.com/jhyeong687/so101-sensing-cost
+pip install mujoco==3.17.0 numpy Pillow torch
+export SO101_REPO_ENV=/path/to/so101-sensing-cost/environment   # 로봇 XML과 메시 위치
+cd code
+python collect.py --mode eval --policy ../weights/rgb_policy_final.pt --start 950000 --n 100
+python make_video.py ../weights/rgb_policy_final.pt ../videos 950003
+```
+
+처음부터 다시 학습하려면 `collect.py --mode expert ... --out data/bc`로 시연을 모은 뒤 `pipeline.sh`를 실행합니다. 이 저장소의 결과는 i7-1260P 노트북 CPU에서 약 5시간 걸렸습니다.
+
+## 한계
+
+- **그리퍼 외형**: R4의 랙·레일·피니언 CAD 메시는 원 저장소에 공개돼 있지 않습니다. 그래서 보이기만 하는 부품 6개를 단순한 박스로 대신했습니다. 접촉에 쓰이는 PaXini 패드 형상은 원본 그대로입니다. 다만 손목 카메라 화면이 연구실의 `r4-cad` 프로필과 다르므로, 그 프로필이나 실물로 옮기려면 재학습이나 미세조정이 필요합니다.
+- **충돌 판정**: 로봇 링크가 원래 시각 전용이라, 장애물과의 거리를 `mj_geomDistance`로 따로 계산해 판정했습니다.
+- **시뮬레이션 전용 결과**: 그림자와 MSAA를 끄고 렌더링했습니다. 실물로 옮기려면 조명·텍스처 무작위화와 실제 카메라 보정이 필요합니다.
+- **전문가와 정책의 정보 차이**: 전문가는 셔틀의 미래 위치를 알고 판단하고, 정책은 최근 프레임 3장만 봅니다. 셔틀이 옆에 오래 멈춰 있는 경우에는 남은 시간을 알 수 없어서 보수적으로 기다릴 수 있습니다.

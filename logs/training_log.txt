@@ -1,0 +1,54 @@
+== collection done: expert: success 421/480  {'success': 421, 'can_hits_gate': 51, 'robot_hits_gate': 7, 'tilted': 1}  mean steps 61.5  405s
+
+[exited with code 0]
+== BC training
+samples 29530  frames (29530, 3, 56, 96, 3) 1.43 GB
+ep 0 train 0.4288  val L1(phys,sum) 6.8540  150s
+ep 1 train 0.1382  val L1(phys,sum) 3.6810  152s
+ep 2 train 0.1022  val L1(phys,sum) 3.4010  149s
+ep 3 train 0.0863  val L1(phys,sum) 2.9320  156s
+ep 4 train 0.0780  val L1(phys,sum) 2.9026  170s
+ep 5 train 0.0718  val L1(phys,sum) 2.8108  162s
+ep 6 train 0.0667  val L1(phys,sum) 2.5455  164s
+ep 7 train 0.0630  val L1(phys,sum) 2.5839  153s
+ep 8 train 0.0597  val L1(phys,sum) 2.5147  150s
+ep 9 train 0.0573  val L1(phys,sum) 2.3683  157s
+ep 10 train 0.0547  val L1(phys,sum) 2.3361  158s
+ep 11 train 0.0530  val L1(phys,sum) 2.3282  156s
+ep 12 train 0.0514  val L1(phys,sum) 2.2234  157s
+ep 13 train 0.0506  val L1(phys,sum) 2.2194  154s
+== eval BC
+eval: success 0/48  {'robot_hits_gate': 39, 'outside_tray': 7, 'tilted': 1, 'can_hits_gate': 1}  mean steps 113.8  99s
+== DAgger round 1 (beta 0.3)
+dagger: success 115/120  {'success': 115, 'can_hits_gate': 3, 'robot_hits_gate': 1, 'can_hits_wall': 1}  mean steps 56.9  110s
+samples 36359  frames (36359, 3, 56, 96, 3) 1.76 GB
+ep 0 train 0.0602  val L1(phys,sum) 2.4994  195s
+ep 1 train 0.0596  val L1(phys,sum) 2.4330  205s
+ep 2 train 0.0558  val L1(phys,sum) 2.2367  203s
+ep 3 train 0.0525  val L1(phys,sum) 2.1137  196s
+ep 4 train 0.0500  val L1(phys,sum) 2.0701  198s
+== eval DAgger 1
+eval: success 41/48  {'success': 41, 'outside_tray': 7}  mean steps 92.1  92s
+== DAgger round 2 (beta 0.15)
+dagger: success 117/120  {'success': 117, 'robot_hits_gate': 2, 'can_hits_gate': 1}  mean steps 56.2  125s
+samples 43100  frames (43100, 3, 56, 96, 3) 2.09 GB
+ep 0 train 0.0560  val L1(phys,sum) 2.3543  241s
+ep 1 train 0.0559  val L1(phys,sum) 2.2733  224s
+ep 2 train 0.0520  val L1(phys,sum) 2.1516  242s
+ep 3 train 0.0489  val L1(phys,sum) 2.0174  265s
+ep 4 train 0.0465  val L1(phys,sum) 1.9579  239s
+== eval DAgger 2
+eval: success 47/48  {'success': 47, 'outside_tray': 1}  mean steps 68.3  73s
+== DAgger round 3 (beta 0.0)
+dagger: success 119/120  {'success': 119, 'outside_tray': 1}  mean steps 64.0  129s
+samples 50777  frames (50777, 3, 56, 96, 3) 2.46 GB
+ep 0 train 0.0600  val L1(phys,sum) 2.0628  269s
+ep 1 train 0.0596  val L1(phys,sum) 2.0934  259s
+ep 2 train 0.0561  val L1(phys,sum) 1.8925  280s
+ep 3 train 0.0529  val L1(phys,sum) 1.7568  265s
+ep 4 train 0.0508  val L1(phys,sum) 1.7003  261s
+== eval DAgger 3
+eval: success 48/48  {'success': 48}  mean steps 64.1  54s
+== final eval (100 unseen seeds)
+eval: success 100/100  {'success': 100}  mean steps 62.4  105s
+PIPELINE DONE w_dagger3.pt
