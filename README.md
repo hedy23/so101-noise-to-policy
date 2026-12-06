@@ -18,7 +18,7 @@
 
 > **When a Robot Needs to Sense: Input Cost, Timing, and Encoding**
 > Jinhyeong Lee, Dowon Kim, Sia Park, Seunghyeon Park, Donggeun Choi (공동 제1저자)
-> [프로젝트 페이지](https://jhyeong687.github.io/so101-sensing-cost/) · [코드](https://github.com/jhyeong687/so101-sensing-cost)
+> [논문 PDF](https://jhyeong687.github.io/so101-sensing-cost/sensing-feedback/When-a-Robot-Needs-to-Sense.pdf) · [프로젝트 페이지](https://jhyeong687.github.io/so101-sensing-cost/) · [코드](https://github.com/jhyeong687/so101-sensing-cost)
 
 **두 작업의 관계**
 - **논문**: LLM 에이전트(Astra)가 RGB·깊이·촉각·열화상·소리 중 무엇을 언제 요청해야 하는지, 각 관측의 토큰·지연·비용을 따졌습니다. 그 결과 RGB 입력 하나가 호출당 약 420 토큰을 쓰고, 선택 관측의 대부분을 차지했습니다.

@@ -2,7 +2,7 @@
 
 ## 1. 목표
 
-[When a Robot Needs to Sense](https://jhyeong687.github.io/so101-sensing-cost/)의 SO-ARM101 + R4 평행 그리퍼 MuJoCo 환경에서, 다음 조건을 만족하는 정책 가중치를 **직접 학습해 만든다**.
+[When a Robot Needs to Sense](https://jhyeong687.github.io/so101-sensing-cost/sensing-feedback/When-a-Robot-Needs-to-Sense.pdf)([프로젝트 페이지](https://jhyeong687.github.io/so101-sensing-cost/))의 SO-ARM101 + R4 평행 그리퍼 MuJoCo 환경에서, 다음 조건을 만족하는 정책 가중치를 **직접 학습해 만든다**.
 
 - **입력**: RGB 카메라 3대(`rgb_scene_left`, `rgb_scene_right`, `wrist_rgb`)만 쓴다. 관절 각도, 물체·장애물 좌표, 깊이·촉각·열화상·소리는 쓰지 않는다.
 - **과제**: 정적 장애물(벽)을 넘고, **움직이는 장애물(셔틀)**을 타이밍 맞춰 피해, 물건을 트레이에 똑바로 내려놓는다.
